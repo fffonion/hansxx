@@ -4,7 +4,6 @@ import { freshIV } from './rotor.mjs';
 const plain = document.querySelector('#plain');
 const prose = document.querySelector('#prose');
 const status = document.querySelector('#status');
-const example = document.querySelector('#example');
 const copies = [...document.querySelectorAll('[data-copy]')];
 let iv = null;
 let composing = false;
@@ -30,7 +29,6 @@ function update(source) {
       const result = decode(source.value);
       target.value = result.text;
       iv = result.iv;
-      if (iv === null && result.text) message('已解码旧版文本。');
     }
   } catch (err) {
     target.value = '';
@@ -40,16 +38,9 @@ function update(source) {
   document.querySelector('#input-count').textContent = new TextEncoder().encode(plain.value).length + ' 字节';
   document.querySelector('#output-count').textContent = Array.from(prose.value).length + ' 字符';
   for (const btn of copies) btn.disabled = !document.getElementById(btn.dataset.copy).value;
-  example.disabled = Boolean(plain.value || prose.value);
 }
 
-example.disabled = Boolean(plain.value || prose.value);
-example.addEventListener('click', () => {
-  if (plain.value || prose.value) return;
-  plain.value = example.querySelector('code').textContent;
-  update(plain);
-  plain.focus();
-});
+update(plain);
 
 for (const area of [plain, prose]) {
   area.addEventListener('compositionstart', () => { composing = true; });

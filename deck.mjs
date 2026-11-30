@@ -8,7 +8,8 @@ export class Deck {
     if (!bag) { bag = { ids: [], last: -1 }; this.bags.set(key,bag); }
     const refill = !bag.ids.length;
     if (refill) bag.ids = Array.from({length:count},(_,i)=>i);
-    let at = this.rotor.next(0) % bag.ids.length;
+    const value = bag.ids.length > 16 ? 16*this.rotor.next(0)+this.rotor.next(0) : this.rotor.next(0);
+    let at = value % bag.ids.length;
     if (refill && bag.ids[at] === bag.last && count > 1) at = (at+1) % count;
     return bag.last = bag.ids.splice(at,1)[0];
   }
