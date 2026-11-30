@@ -27,6 +27,7 @@ test('bank draws cover the catalog, with authored passages and short layouts in 
   for(let i=0;i+21<=chapters.length;i+=21) assert.equal(new Set(chapters.slice(i,i+21)).size,21);
   assert.equal(stories.size,11);
 });
-test('first 256 IVs encode the initial web text and recover exact case and spacing',()=>{
-  for(let i=0;i<256;i++) assert.equal(decode(encode('Hello world',i)).text,'Hello world');
+test('first 256 IVs round-trip the initial web text and mixed-case ASCII',()=>{
+  for(const text of ['中文编码器','Hello world'])
+    for(let i=0;i<256;i++) assert.equal(decode(encode(text,i)).text,text);
 });
