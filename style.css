@@ -58,7 +58,7 @@ h1 { margin: 0; color: var(--red); font: 900 clamp(2.4rem, 6vw, 4.75rem)/1.23 va
 .copy:disabled { color: #746b5e; border-color: #a49a88; cursor: default; }
 textarea {
   --line: 2.125rem; --pad: 1rem;
-  flex: 1 0 auto; width: 100%; min-height: 10rem; height: calc(clamp(17rem, 35vh, 24rem) + 4rem);
+  flex: 1 0 auto; width: 100%; min-height: 10rem; height: calc(clamp(17rem, 35vh, 24rem) + 4rem + 2 * var(--line));
   display: block; margin: 0; padding: var(--pad) 1.15rem; resize: vertical;
   border: 0; border-radius: 0; color: var(--ink); caret-color: var(--red);
   font: 1.08rem/var(--line) var(--type);
