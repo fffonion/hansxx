@@ -1,5 +1,13 @@
 /* Two-colour letterpress: red form furniture, black manuscript. */
 @font-face {
+  font-family: 'Hansxx Song Latin';
+  src: url('./fonts/noto-serif-sc-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-007E;
+}
+@font-face {
   font-family: 'Hansxx Display';
   src: url('./fonts/noto-serif-sc-titles.ttf') format('truetype');
   font-weight: 900;
@@ -15,7 +23,7 @@
   --muted: #625a4e;
   --rule: #c89c88;
   --ruling: #dfceba;
-  --song: 'Songti SC', 'Noto Serif CJK SC', 'SimSun', 'STSong', serif;
+  --song: 'Hansxx Song Latin', 'Songti SC', 'Noto Serif CJK SC', 'SimSun', 'STSong', serif;
   --display: 'Hansxx Display', var(--song);
   --type: 'Courier New', 'Songti SC', 'Noto Serif CJK SC', 'SimSun', serif;
 }
@@ -34,9 +42,8 @@ body {
 }
 .imprint, .brand, .label { display: flex; align-items: center; }
 .imprint { justify-content: space-between; padding-bottom: .65rem; border-bottom: 1px solid var(--rule); }
-.brand { gap: .55rem; font: bold 1.15rem/1 Georgia, serif; color: var(--red); }
-.brand img { display: block; }
-a { color: var(--ink); font: .94rem/1.5 var(--type); text-underline-offset: .23em; }
+.brand { font: 900 1.15rem/1.5 var(--display); color: var(--red); }
+a { color: var(--ink); font: .94rem/1.5 var(--song); text-underline-offset: .23em; }
 a:hover { color: var(--red); }
 .masthead { padding: clamp(1.35rem, 3.2vw, 2.8rem) 0 clamp(1.25rem, 2.3vw, 2rem); text-align: center; border-bottom: 5px double var(--red); }
 h1 { margin: 0; color: var(--red); font: 900 clamp(2.4rem, 6vw, 4.75rem)/1.23 var(--display); letter-spacing: .145em; text-indent: .145em; }
@@ -46,7 +53,7 @@ h1 { margin: 0; color: var(--red); font: 900 clamp(2.4rem, 6vw, 4.75rem)/1.23 va
 .field + .field { border-left: 1px solid var(--red); }
 .label { gap: .8rem; min-height: 3.15rem; padding: .35rem .95rem; color: var(--red); border-bottom: 1px solid var(--red); }
 .label label { font: 900 1.24rem/1.25 var(--display); letter-spacing: .1em; }
-.label small { font: .86rem/1.4 var(--type); font-variant-numeric: tabular-nums; color: var(--muted); }
+.label small { font: .86rem/1.4 var(--song); font-variant-numeric: tabular-nums; color: var(--muted); }
 .copy { margin-left: auto; min-height: 2rem; padding: .22rem .72rem; font: 1rem/1.25 var(--song); background: transparent; color: var(--red); border: 1px solid currentColor; border-radius: 0; cursor: pointer; }
 .copy:hover:enabled, .copy:active:enabled { background: var(--red); color: var(--paper); }
 .copy:disabled { color: #746b5e; border-color: #a49a88; cursor: default; }
