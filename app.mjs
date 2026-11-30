@@ -1,0 +1,55 @@
+import { encode, decode } from './codec.mjs';
+import { freshIV } from './rotor.mjs';
+
+const plain = document.querySelector('#plain');
+const prose = document.querySelector('#prose');
+const status = document.querySelector('#status');
+const copies = [...document.querySelectorAll('[data-copy]')];
+let iv = null;
+let composing = false;
+
+function message(text = '', error = false) {
+  status.textContent = text;
+  status.classList.toggle('error', error);
+}
+
+function update(source) {
+  const target = source === plain ? prose : plain;
+  message();
+  plain.removeAttribute('aria-invalid');
+  prose.removeAttribute('aria-invalid');
+  try {
+    if (!source.value) {
+      iv = null;
+      target.value = '';
+    } else if (source === plain) {
+      iv ??= freshIV(); // Keep the same opening while the author is typing.
+      target.value = encode(source.value, iv);
+    } else {
+      const result = decode(source.value);
+      target.value = result.text;
+      iv = result.iv;
+      if (iv === null && result.text) message('已还原旧版随笔。');
+    }
+  } catch (err) {
+    target.value = '';
+    source.setAttribute('aria-invalid', 'true');
+    message(err.message, true);
+  }
+  for (const btn of copies) btn.disabled = !document.getElementById(btn.dataset.copy).value;
+}
+
+for (const area of [plain, prose]) {
+  area.addEventListener('compositionstart', () => { composing = true; });
+  area.addEventListener('compositionend', () => { composing = false; update(area); });
+  area.addEventListener('input', e => { if (!composing && !e.isComposing) update(area); });
+}
+for (const btn of copies) btn.addEventListener('click', async () => {
+  const area = document.getElementById(btn.dataset.copy);
+  try {
+    await navigator.clipboard.writeText(area.value);
+    message(area === plain ? '已复制原文。' : '已复制完整随笔。');
+  } catch {
+    area.focus(); area.select(); message('文字已选中，请使用系统复制。');
+  }
+});
