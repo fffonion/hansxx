@@ -7,14 +7,15 @@ header{display:flex;align-items:baseline;justify-content:space-between;border-bo
 a{color:inherit;text-underline-offset:.22em}
 header a{text-decoration:none;font-size:1.05rem}
 header a:hover{text-decoration:underline}
-h1{font-weight:600;margin:clamp(1.8rem,4vw,3.5rem) 0 .5rem;font-size:clamp(2.2rem,4.45vw,4.8rem);line-height:1.13;letter-spacing:-.045em}
+h1{font-weight:600;margin:clamp(1rem,2.5vw,1.8rem) 0 .35rem;font-size:clamp(1.8rem,3.4vw,3.2rem);line-height:1.13;letter-spacing:-.045em}
 .intro{font-family:var(--sans);color:var(--muted);font-size:clamp(.92rem,1.12vw,1.1rem);line-height:1.7;margin:.6rem 0}
-.mark{width:3.4rem;height:3px;background:#bd632b;margin:1.05rem 0 clamp(1.5rem,3vw,2.8rem)}
+.mark{width:3.4rem;height:3px;background:#bd632b;margin:.75rem 0 1.05rem}
 .spread{display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(1.75rem,3.6vw,4rem);position:relative}
 .spread:before{content:'';position:absolute;left:50%;top:.25rem;bottom:0;border-left:1px solid var(--line)}
 .field{min-width:0}
 .label{display:flex;align-items:center}
-.label{justify-content:space-between;margin-bottom:.5rem}
+.label{gap:.65rem;margin-bottom:.35rem}
+.label small{font:.8rem var(--sans);color:var(--muted);font-variant-numeric:tabular-nums}.label .copy{margin-left:auto}
 .label label{font-size:clamp(1.15rem,1.6vw,1.55rem);font-weight:600}
 button{font:500 .94rem var(--sans);cursor:pointer;color:var(--ink)}
 button:disabled{cursor:default;opacity:.52}

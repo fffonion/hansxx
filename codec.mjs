@@ -1,126 +1,89 @@
-import a from './banks/a.mjs';
-import b from './banks/b.mjs';
-import { original, shortRows } from './banks/original.mjs';
-import { Rotor, heading, parseHeading, freshIV } from './rotor.mjs';
+import banks from './banks/compact.mjs';
+import { Deck } from './deck.mjs';
+import { heading, parseHeading, freshIV } from './rotor.mjs';
+import { decode as decodeLegacy, MAX_BYTES } from './legacy.mjs';
+export { MAX_BYTES };
 
-export const MAX_BYTES = 16384;
-const maxProse = 2500000;
-const encoder = new TextEncoder();
-const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-const legacyIndex = new Map();
+const times = '那天 当时 起初 后来 清早 午后 傍晚 夜里 昨天 今天 那一刻 不久前 天亮时 临走前 一大早 回去前'.split(' ');
+const utf8 = new TextEncoder();
+const textReader = new TextDecoder('utf-8', {fatal:true, ignoreBOM:true});
+const MAX_BODY = Math.ceil(MAX_BYTES/3);
 
-export const catalog = [original, ...a, ...b].map((bank, k) => ({
-  name: bank.name,
-  plots: bank.plots.map((plot, p) => ({
-    name: plot.name,
-    rows: plot.beats.map(([left, right], stage) => {
-      const row = left.split('|').flatMap(x => right.split('|').map(y => x+y));
-      if (!k) {
-        for (const [scene, beat, high, words] of shortRows)
-          if (scene === p && beat === stage) row.splice(high*8,8,...words.split('|'));
-        row.forEach((s,i) => legacyIndex.set(s,i));
-      }
-      if (row.length !== (k ? 16 : 64) || new Set(row).size !== row.length || row.some(s => !s || /[。\s]/u.test(s)))
-        throw new Error(`词库格式有误：${bank.name} / ${plot.name}`);
-      return row;
-    })
-  }))
-}));
-
-// Between paragraphs, draw a bank from a shuffle bag. Within one bank,
-// use a second bag so both (or all five) plots appear before any repeats.
-class Book {
-  constructor(iv) {
-    this.rotor = new Rotor(iv);
-    this.bags = new Map();
-  }
-  draw(key, count) {
-    let bag = this.bags.get(key);
-    if (!bag) { bag = { ids: [], last: -1 }; this.bags.set(key, bag); }
-    const refill = !bag.ids.length;
-    if (refill) bag.ids = Array.from({length:count},(_,i)=>i);
-    let at = this.rotor.next(0) % bag.ids.length;
-    if (refill && bag.ids[at] === bag.last && count > 1) at = (at+1) % count;
-    return bag.last = bag.ids.splice(at,1)[0];
-  }
-  paragraph() {
-    const bank = this.draw(-1,catalog.length);
-    return catalog[bank].plots[this.draw(bank,catalog[bank].plots.length)].rows;
-  }
-  slot(row) {
-    const r = this.rotor;
-    r.step();
-    const offset = row.length === 64 ? 16 * (r.wire(0) & 3) : 0;
-    return { offset, rotor: r };
-  }
+function nextPlot(deck) {
+  const k = deck.draw(-1,banks.length);
+  return banks[k].plots[deck.draw(k,banks[k].plots.length)];
 }
-const stages = n => n === 2 ? [0,3] : [0,1,2,3];
-function invalid(n) { throw new Error(`第 ${n} 段无法还原，请检查是否缺句、改字或更换了标点。`); }
-function asText(bytes) {
-  try { return utf8.decode(Uint8Array.from(bytes)); }
-  catch { throw new Error('还原的字节不是有效的 UTF-8 文本。'); }
+function writeSlots(slots, nibbles, rotor) {
+  return slots.map((choices,i) => choices[rotor.next(nibbles[i])]).join('');
 }
-export function encode(text, iv = freshIV()) {
+// Match at most three local dictionaries, without materializing all possible strings.
+function matchSlots(slots, text, at = 0, start = 0) {
+  if (at === slots.length) return start === text.length ? [] : null;
+  for (const [n,word] of slots[at].entries()) {
+    if (!text.startsWith(word,start)) continue;
+    const rest = matchSlots(slots,text,at+1,start+word.length);
+    if (rest) return [n,...rest];
+  }
+  return null;
+}
+function bad(i) { throw new Error(`第 ${i+1} 句无法解码，请检查是否缺字或改动了标点。`); }
+
+export function encode(text,iv = freshIV()) {
   if (!text) return '';
-  if (text.length > MAX_BYTES) throw new Error('原文超过 16 KiB，请分段转换。');
-  const data = encoder.encode(text);
-  if (data.length > MAX_BYTES) throw new Error('原文超过 16 KiB，请分段转换。');
-  const book = new Book(iv), paragraphs = [heading(iv)+'。'];
-  for (let i=0; i<data.length; i+=2) {
-    const rows = book.paragraph();
-    const order = stages(i+1 < data.length ? 4 : 2);
-    paragraphs.push(order.map((stage,j) => {
-      const value = (data[i+(j>>1)] >>> (j%2 ? 0 : 4)) & 15;
-      const {offset,rotor} = book.slot(rows[stage]);
-      return rows[stage][offset+rotor.wire(value)]+'。';
-    }).join(''));
-  }
-  return paragraphs.join('\n\n');
-}
-
-function decodeOriginal(lines) {
-  if (Math.floor(lines.length * 3 / 4) > MAX_BYTES) throw new Error('随笔超出长度限制。');
-  const bytes = [], recent = [];
-  for (let i=0; i<lines.length; i+=4) {
-    const g = lines.slice(i,i+4), ns = g.map(s => legacyIndex.get(s));
-    if (ns.includes(undefined) || g.length<2) invalid(1+i/4);
-    const [a,b,c=0,d=0] = ns;
-    if ((g.length===2 && (b&15)) || (g.length===3 && (c&3))) invalid(1+i/4);
-    const block = [(a<<2)|(b>>4), ((b&15)<<4)|(c>>2), ((c&3)<<6)|d].slice(0,g.length-1);
-    const available = original.plots.map((_,i)=>i).filter(x=>!recent.includes(x));
-    const scene = available[(block.reduce((x,y)=>x+y,0)+i/4)%available.length];
-    recent.push(scene); if (recent.length>2) recent.shift();
-    const order = g.length===3 ? [0,1,3] : stages(g.length);
-    if (g.some((s,j)=>catalog[0].plots[scene].rows[order[j]][ns[j]] !== s)) invalid(1+i/4);
-    bytes.push(...block);
-  }
-  return {text:asText(bytes),iv:null};
-}
-
-export function decode(prose) {
-  if (prose.length > maxProse) throw new Error('随笔太长，请分段转换。');
-  const compact = prose.replace(/\s/gu,'');
-  if (!compact) return {text:'',iv:null};
-  if (!compact.endsWith('。')) throw new Error('请贴入完整随笔，包括最后的句号。');
-  const [first,...lines] = compact.slice(0,-1).split('。');
-  const iv = parseHeading(first);
-  if (iv === null) {
-    if (legacyIndex.has(first)) return decodeOriginal([first,...lines]);
-    throw new Error('没有认出开头，请连同日期和天气一起复制。');
-  }
-  if (!lines.length || lines.length%2) throw new Error('随笔正文的句数不完整。');
-  if (lines.length > 2*MAX_BYTES) throw new Error('随笔超出长度限制。');
-  const book = new Book(iv), bytes = [];
-  for (let i=0; i<lines.length; i+=4) {
-    const rows=book.paragraph(), order=stages(Math.min(4,lines.length-i));
-    let byte=0;
-    for (let j=0; j<order.length; j++) {
-      const row=rows[order[j]], {offset,rotor}=book.slot(row);
-      const digit=row.indexOf(lines[i+j])-offset;
-      if (digit<0 || digit>15) invalid(1+i/4);
-      byte=(byte<<4)|rotor.wire(digit);
-      if (j%2) { bytes.push(byte); byte=0; }
+  if (text.length > MAX_BYTES) throw new Error('原文超过 16 KiB，请分段编码。');
+  const bytes = utf8.encode(text);
+  if (bytes.length > MAX_BYTES) throw new Error('原文超过 16 KiB，请分段编码。');
+  const deck = new Deck(iv), rotor = deck.rotor, body = [];
+  for (let i=0; i<bytes.length; i+=3) {
+    const {frames:[action,detail]} = nextPlot(deck);
+    const [a,b,c] = bytes.subarray(i,i+3);
+    let sentence;
+    if (b === undefined) {
+      sentence = writeSlots(action.slice(1),[a>>4,a&15],rotor);
+    } else if (c === undefined) {
+      sentence = times[rotor.next(a>>4)] + '，' + writeSlots(action,[a&15,b>>4,b&15],rotor);
+    } else {
+      const pair = (rotor.wire(3)&1) ? [action,detail] : [detail,action];
+      sentence = writeSlots(pair[0],[a>>4,a&15,b>>4],rotor) + '，' +
+                 writeSlots(pair[1],[b&15,c>>4,c&15],rotor);
     }
+    body.push((i && i%9===0 ? '\n' : '') + sentence + '。');
   }
-  return {text:asText(bytes),iv};
+  return '【'+heading(iv)+'】\n'+body.join('');
+}
+
+export function decode(input) {
+  if (input.length > 2500000) throw new Error('编码文本过长。');
+  const s = input.replace(/\s/gu,'');
+  if (!s.startsWith('【')) return decodeLegacy(s);
+  const end = s.indexOf('】');
+  const iv = end > 1 ? parseHeading(s.slice(1,end)) : null;
+  if (iv === null) throw new Error('编码开头不完整，请一并复制方括号内的文字。');
+  if (!s.endsWith('。')) throw new Error('编码末尾缺少句号。');
+  const lines = s.slice(end+1,-1).split('。');
+  if (lines.length > MAX_BODY) throw new Error('编码超出长度限制。');
+  const deck = new Deck(iv), rotor = deck.rotor, bytes = [];
+  for (let i=0; i<lines.length; i++) {
+    const {frames:[action,detail]} = nextPlot(deck), clauses = lines[i].split('，');
+    const tail = i === lines.length-1;
+    let fields;
+    if (clauses.length===1 && tail) {
+      fields = matchSlots(action.slice(1), clauses[0]);
+    } else if (clauses.length===2) {
+      const t = times.indexOf(clauses[0]);
+      if (t >= 0) {
+        const rest = tail && matchSlots(action,clauses[1]);
+        fields = rest && [t,...rest];
+      } else {
+        const pair = (rotor.wire(3)&1) ? [action,detail] : [detail,action];
+        const l = matchSlots(pair[0],clauses[0]), r = matchSlots(pair[1],clauses[1]);
+        fields = l && r && [...l,...r];
+      }
+    }
+    if (!fields) bad(i);
+    for (let j=0; j<fields.length; j+=2) bytes.push((rotor.next(fields[j])<<4) | rotor.next(fields[j+1]));
+  }
+  if (bytes.length > MAX_BYTES) throw new Error('编码超出长度限制。');
+  try { return {text:textReader.decode(Uint8Array.from(bytes)),iv}; }
+  catch { throw new Error('解码结果不是有效的 UTF-8 文本。'); }
 }

@@ -29,13 +29,15 @@ function update(source) {
       const result = decode(source.value);
       target.value = result.text;
       iv = result.iv;
-      if (iv === null && result.text) message('已还原旧版随笔。');
+      if (iv === null && result.text) message('已解码旧版文本。');
     }
   } catch (err) {
     target.value = '';
     source.setAttribute('aria-invalid', 'true');
     message(err.message, true);
   }
+  document.querySelector('#input-count').textContent = new TextEncoder().encode(plain.value).length + ' 字节';
+  document.querySelector('#output-count').textContent = Array.from(prose.value).length + ' 字符';
   for (const btn of copies) btn.disabled = !document.getElementById(btn.dataset.copy).value;
 }
 
@@ -48,7 +50,7 @@ for (const btn of copies) btn.addEventListener('click', async () => {
   const area = document.getElementById(btn.dataset.copy);
   try {
     await navigator.clipboard.writeText(area.value);
-    message(area === plain ? '已复制原文。' : '已复制完整随笔。');
+    message(area === plain ? '已复制原文。' : '已复制编码结果。');
   } catch {
     area.focus(); area.select(); message('文字已选中，请使用系统复制。');
   }
