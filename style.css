@@ -40,9 +40,9 @@ body {
   box-shadow: 1px 3px 0 #c0b6a2;
   padding: clamp(1.3rem, 3.2vw, 2.75rem) clamp(1.5rem, 4.5vw, 4.2rem) 1.55rem;
 }
-.imprint, .brand, .label { display: flex; align-items: center; }
+.imprint, .label { display: flex; align-items: center; }
 .imprint { justify-content: space-between; padding-bottom: .65rem; border-bottom: 1px solid var(--rule); }
-.brand { font: 900 1.15rem/1.5 var(--display); color: var(--red); }
+.rotor-mark { display: block; }
 a { color: var(--ink); font: .94rem/1.5 var(--song); text-underline-offset: .23em; }
 a:hover { color: var(--red); }
 .masthead { padding: clamp(1.35rem, 3.2vw, 2.8rem) 0 clamp(1.25rem, 2.3vw, 2rem); text-align: center; border-bottom: 5px double var(--red); }

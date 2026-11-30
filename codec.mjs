@@ -56,9 +56,10 @@ export function decode(input) {
   while (start<text.length) {
     const options=g.next();
     let item;
-    for (const [index,layout] of options.entries()) {
+    const fullSize=capacity(options[0]);
+    for (const layout of options) {
       const m=match(layout,text,start);
-      if (m && (index===0 || m.end===text.length)) { item=m; break; }
+      if (m && (m.values.length===2*fullSize || m.end===text.length)) { item=m; break; }
     }
     if (!item) throw new Error(`第 ${block+1} 组文字无法解码，请检查字词和标点。`);
     const ns=item.values;

@@ -18,7 +18,7 @@ test('bank draws cover the catalog, with authored passages and short layouts in 
   const g=new Grammar(65324), chapters=[], stories=new Set();
   for(let i=0;i<2000;i++){
     const choices=g.next(), shape=choices.map(t=>t.filter(Array.isArray).length);
-    assert.deepEqual(shape,g.story?[4,2]:[6,4,2]);
+    assert.deepEqual(shape,g.story?[4,2]:[6,6,4,4,2,2]);
     if(g.start) chapters.push(g.bank);
     if(g.story) stories.add(g.bank);
     for(const layout of choices) for(const tok of layout) if(Array.isArray(tok)) assert.equal(new Set(tok).size,16);

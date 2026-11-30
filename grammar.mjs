@@ -4,6 +4,7 @@ import a from './banks/a.mjs';
 import b from './banks/b.mjs';
 import {original, shortRows} from './banks/original.mjs';
 import {Deck} from './deck.mjs';
+import {figures, images, shortFigures} from './banks/figures.mjs';
 
 export const banks = [...compact,...expanded];
 // The authored stories are a second register of the same settings.
@@ -40,6 +41,10 @@ const aside = w('难怪呢。 我记下了。 这我倒记得。 原来如此。
 // Each template mixes literal punctuation with 16-way word slots. All complete
 // layouts convey six nibbles; compact tails convey two or four.
 export class Grammar extends Deck {
+  constructor(iv) {
+    super(iv);
+    this.cadence = iv % 3;
+  }
   next() {
     if (!this.left) {
       this.bank=this.draw('bank',banks.length);
@@ -55,10 +60,18 @@ export class Grammar extends Deck {
       const rows=this.story.map(row=>{const group=this.rotor.next(0) % (row.length/16);return row.slice(group*16,group*16+16);});
       return [[rows[0],'。',rows[1],'。',rows[2],'。',rows[3],'。'],[rows[0],'。',rows[3],'。']];
     }
-    const [A,D]=banks[this.bank].plots[this.plot].frames;
+    const plot=banks[this.bank].plots[this.plot];
+    const [A,D]=plot.frames;
     const v=this.draw('voice',voices.length);
     const two=v%2 ? [A[0],'说：“',look,A[2],'。”',aside] : [time,'，',...A,'。'];
     const one=v%2 ? [look,A[2],'。'] : [...A.slice(1),'。'];
-    return [voices[v](A,D),two,one];
+    const plain = [voices[v](A,D),two,one];
+    const ornate = [figures[v](A,D,images[plot.name],{reply,time,aside,yes}), ...shortFigures(A,D,v)];
+    // Equal-capacity readings share the rotor schedule. Vary the preferred
+    // wording without advancing a data wheel or changing the word count.
+    const first = this.cadence === 2 ? ornate : plain;
+    const next = first === ornate ? plain : ornate;
+    this.cadence = (this.cadence + 1) % 3;
+    return first.flatMap((layout,i)=>[layout,next[i]]);
   }
 }
