@@ -69,12 +69,23 @@ h1 { margin: 0; color: var(--red); font: 900 clamp(2.4rem, 6vw, 4.75rem)/1.23 va
   border: 0; border-radius: 0; color: var(--ink); caret-color: var(--red);
   font: 1.08rem/var(--line) var(--type);
   background-color: transparent;
-  /* Tile one ruled row against the visible box, independent of scroll height. */
+  /* Tile one ruled row at a time, so long content cannot stretch the ruling. */
   background-image: linear-gradient(to bottom, transparent 0 calc(100% - 1px), var(--ruling) calc(100% - 1px));
   background-size: 100% var(--line); background-repeat: repeat-y;
-  background-origin: content-box; background-clip: content-box; background-attachment: scroll;
+  background-origin: content-box; background-clip: content-box;
 }
-textarea.editor { scrollbar-gutter: stable; }
+textarea.editor {
+  background-attachment: local;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--red) var(--ruling);
+}
+@supports not (scrollbar-color: auto) {
+  textarea.editor::-webkit-scrollbar { width: 10px; height: 10px; }
+  textarea.editor::-webkit-scrollbar-track { background: var(--ruling); }
+  textarea.editor::-webkit-scrollbar-thumb { background: var(--red); }
+  textarea.editor::-webkit-scrollbar-corner { background: var(--paper); }
+}
 .picture { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: .45rem; overflow: hidden; }
 .picture img { grid-row: 1; max-width: 100%; max-height: 100%; object-fit: contain; }
 .picture p { grid-row: 1; text-align: center; margin: 0; color: var(--muted); }
@@ -105,5 +116,6 @@ textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--red); }
 }
 @media (forced-colors: active) {
   .spread, .field, .label, .masthead { border-color: CanvasText; }
-  textarea { background-image: none; }
+  .editor { background-image: none; }
+  textarea.editor { scrollbar-width: auto; scrollbar-color: auto; }
 }
