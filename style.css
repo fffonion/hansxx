@@ -56,7 +56,13 @@ h1 { margin: 0; color: var(--red); font: 900 clamp(2.4rem, 6vw, 4.75rem)/1.23 va
 .copy { margin-left: auto; min-height: 2rem; padding: .22rem .72rem; font: 1rem/1.25 var(--song); background: transparent; color: var(--red); border: 1px solid currentColor; border-radius: 0; cursor: pointer; }
 .copy:hover:enabled, .copy:active:enabled { background: var(--red); color: var(--paper); }
 .copy:disabled { color: #746b5e; border-color: #a49a88; cursor: default; }
-textarea {
+[hidden] { display: none !important; }
+.image-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.label .image-pick { display: inline-flex; align-items: center; font: 1rem/1.25 var(--song); letter-spacing: normal; }
+.image-pick ~ .copy { margin-left: 0; }
+.image-input:focus-visible + .image-pick { outline: 2px solid var(--red); outline-offset: 3px; }
+.copy, .label > label { white-space: nowrap; }
+.editor {
   --line: 2.125rem; --pad: 1rem;
   flex: 1 0 auto; width: 100%; min-height: 10rem; height: calc(clamp(17rem, 35vh, 24rem) + 4rem + 2 * var(--line));
   display: block; margin: 0; padding: var(--pad) 1.15rem; resize: vertical;
@@ -66,6 +72,10 @@ textarea {
   background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--ruling) calc(var(--line) - 1px) var(--line));
   background-origin: content-box; background-clip: content-box; background-attachment: local;
 }
+.picture { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: .45rem; overflow: hidden; }
+.picture img { grid-row: 1; max-width: 100%; max-height: 100%; object-fit: contain; }
+.picture p { grid-row: 1; text-align: center; margin: 0; color: var(--muted); }
+.picture a { grid-row: 2; }
 textarea::placeholder { color: var(--muted); }
 a:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 textarea:focus-visible { outline-offset: -3px; }
@@ -83,7 +93,8 @@ textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--red); }
   .field + .field { border-left: 0; border-top: 2px solid var(--red); }
   .label { gap: .55rem; padding: .25rem .7rem; }
   .copy { min-height: 2.5rem; min-width: 3.4rem; }
-  textarea { --line: 1.85rem; --pad: .65rem; height: 9rem; min-height: 8rem; padding-inline: .72rem; font-size: 1rem; }
+  .editor { --line: 1.85rem; --pad: .65rem; height: 9rem; min-height: 8rem; padding-inline: .72rem; font-size: 1rem; }
+  .label .image-pick, #return-text { padding-inline: .4rem; font-size: .9rem; }
   #prose { height: 13rem; }
   .folio { margin: 0; }
 }
