@@ -3,8 +3,6 @@ import { Grammar } from './grammar.mjs?v=compact-1';
 import { freshIV, heading, parseHeading } from './rotor.mjs';
 
 const writer = new TextEncoder();
-const denseTag = '密排';
-const compressedTag = '压缩';
 const maxProse = 8_000_000;
 const limitError = () => new Error('文件超过 128 KiB。');
 
@@ -27,21 +25,24 @@ function permute(rotor, digit, radix, inverse = false) {
   return (digit + (inverse ? radix - offset : offset)) % radix;
 }
 
-// Group widths follow the grammar. The heading records the byte length so
-// pasting a prefix that ends at a complete sentence still fails decoding.
+// Quoted body: one compression bit, the payload, then a 1 and zero padding
+// to fill the final grammar group. No byte count is stored.
 export function encodeDenseBytes(bytes, iv = freshIV(), compressed = false) {
   checkBytes(bytes);
   if (!bytes.length) return '';
   const g = new Grammar(iv, true);
-  const out = [`〔${heading(iv)}；${bytes.length}字节；${compressed ? compressedTag : denseTag}〕`];
+  const out = [`〔${heading(iv)}〕\n「`];
   const end = bytes.length * 8;
-  let cursor = 0;
-  while (cursor < end) {
+  let cursor = -1;
+  while (cursor <= end) {
     const [layout] = g.next();
+    if (g.start && cursor !== -1) out.push('\n');
     const bits = width(layout);
     let value = 0;
     for (let i = 0; i < bits; i++, cursor++) {
-      value = value * 2 + (cursor < end ? (bytes[cursor >>> 3] >>> (7 - cursor % 8)) & 1 : 0);
+      const bit = cursor < 0 ? Number(compressed)
+        : cursor < end ? (bytes[cursor >>> 3] >>> (7 - cursor % 8)) & 1 : Number(cursor === end);
+      value = value * 2 + bit;
     }
     const digits = [];
     for (let i = layout.length - 1; i >= 0; i--) {
@@ -50,12 +51,11 @@ export function encodeDenseBytes(bytes, iv = freshIV(), compressed = false) {
       digits.push(value % slot.length);
       value = Math.floor(value / slot.length);
     }
-    if (g.start) out.push('\n');
     for (const slot of layout) {
       out.push(typeof slot === 'string' ? slot : slot[permute(g.rotor, digits.pop(), slot.length)]);
     }
   }
-  return out.join('');
+  return out.join('') + '」';
 }
 
 function readGroup(layout, text, start) {
@@ -87,14 +87,17 @@ function readGroup(layout, text, start) {
 
 function decodeDense(text, start, iv, length) {
   const g = new Grammar(iv, true);
-  const bytes = new Uint8Array(length);
-  const end = length * 8;
-  let cursor = 0, block = 0;
-  while (cursor < end) {
+  const quoted = length === undefined;
+  const bytes = new Uint8Array(length ?? Math.min(text.length, MAX_BINARY_BYTES + 4));
+  const end = bytes.length * 8;
+  let cursor = quoted ? -1 : 0, block = 0, finalStart = 0, lastSet = -1, compressed = false;
+  while (quoted ? start < text.length : cursor < end) {
     const [layout] = g.next();
     const match = readGroup(layout, text, start);
     if (!match) throw new Error(`第 ${block + 1} 组文字无法解码，请检查字词和标点。`);
     const bits = width(layout);
+    finalStart = cursor;
+    if (quoted && cursor + bits > end) throw limitError();
 
     let value = 0, i = 0;
     for (const slot of layout) {
@@ -102,16 +105,22 @@ function decodeDense(text, start, iv, length) {
     }
     if (value >= 2 ** bits) throw new Error(`第 ${block + 1} 组文字超出编码范围。`);
     for (let j = bits - 1; j >= 0; j--, cursor++) {
-      if ((value >>> j) & 1) {
+      const bit = (value >>> j) & 1;
+      if (cursor < 0) compressed = bit === 1;
+      else if (bit) {
         if (cursor >= end) throw new Error('编码正文的结尾有误。');
         bytes[cursor >>> 3] |= 1 << (7 - cursor % 8);
+        if (quoted) lastSet = cursor;
       }
     }
     start = match.end;
     block++;
   }
   if (start !== text.length) throw new Error('报码的正文与字节数不符。');
-  return bytes;
+  if (!quoted) return {bytes};
+  if (lastSet < finalStart || lastSet <= 0 || lastSet % 8) throw new Error('编码正文的结尾有误。');
+  if (lastSet / 8 > MAX_BINARY_BYTES) throw limitError();
+  return {bytes: bytes.slice(0, lastSet / 8), compressed};
 }
 
 async function deflate(bytes) {
@@ -177,6 +186,14 @@ export async function encodeCompact(text, iv = freshIV()) {
 export async function decodeCompactBytes(input) {
   if (input.length > maxProse) throw new Error('编码文本过长。');
   const text = input.replace(/\s/gu, '');
+  const quoted = /^〔([^〕]+)〕「/u.exec(text);
+  if (quoted) {
+    const iv = parseHeading(quoted[1]);
+    if (iv === null) throw new Error('请检查报码中的日期、时段和天气。');
+    if (!text.endsWith('」')) throw new Error('编码正文的结尾不完整。');
+    const {bytes, compressed} = decodeDense(text.slice(0, -1), quoted[0].length, iv);
+    return {bytes: compressed ? await inflate(bytes) : bytes, iv};
+  }
   const header = /^〔([^；〕]+)；([1-9][0-9]{0,5})字节；(密排|压缩)〕/u.exec(text);
   if (!header) return decodeBytes(text);
   const iv = parseHeading(header[1]);
@@ -184,8 +201,8 @@ export async function decodeCompactBytes(input) {
   const length = Number(header[2]);
   if (length > MAX_BINARY_BYTES) throw limitError();
   if (header[0].length === text.length) throw new Error('请一并粘贴编码正文。');
-  const bytes = decodeDense(text, header[0].length, iv, length);
-  return {bytes: header[3] === compressedTag ? await inflate(bytes) : bytes, iv};
+  const {bytes} = decodeDense(text, header[0].length, iv, length);
+  return {bytes: header[3] === '压缩' ? await inflate(bytes) : bytes, iv};
 }
 
 export async function decodeCompact(input) {

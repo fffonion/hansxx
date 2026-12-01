@@ -1,5 +1,5 @@
 import { decodeText, MAX_BINARY_BYTES } from './codec.mjs';
-import { encodeCompact, encodeCompactBytes, decodeCompactBytes } from './compact-codec.mjs';
+import { encodeCompact, encodeCompactBytes, decodeCompactBytes } from './compact-codec.mjs?v=compact-2';
 import { detectImage } from './image-types.mjs';
 import { freshIV } from './rotor.mjs';
 
