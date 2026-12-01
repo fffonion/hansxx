@@ -5,6 +5,7 @@ import b from './banks/b.mjs';
 import {original, shortRows} from './banks/original.mjs';
 import {Deck} from './deck.mjs';
 import {figures, images, shortFigures} from './banks/figures.mjs';
+import {denseLayout} from './banks/dense.mjs';
 
 export const banks = [...compact,...expanded];
 // The authored stories are a second register of the same settings.
@@ -41,8 +42,9 @@ const aside = w('难怪呢。 我记下了。 这我倒记得。 原来如此。
 // Each template mixes literal punctuation with 16-way word slots. All complete
 // layouts convey six nibbles; compact tails convey two or four.
 export class Grammar extends Deck {
-  constructor(iv) {
+  constructor(iv, dense = false) {
     super(iv);
+    this.dense = dense;
     this.cadence = iv % 3;
   }
   next() {
@@ -57,7 +59,10 @@ export class Grammar extends Deck {
     } else this.start=false;
     this.left--;
     if (this.story) {
-      const rows=this.story.map(row=>{const group=this.rotor.next(0) % (row.length/16);return row.slice(group*16,group*16+16);});
+      const rows=this.story.map(row=>{
+        const group=this.rotor.next(0) % (row.length/16);
+        return this.dense ? row : row.slice(group*16,group*16+16);
+      });
       return [[rows[0],'。',rows[1],'。',rows[2],'。',rows[3],'。'],[rows[0],'。',rows[3],'。']];
     }
     const plot=banks[this.bank].plots[this.plot];
@@ -72,6 +77,7 @@ export class Grammar extends Deck {
     const first = this.cadence === 2 ? ornate : plain;
     const next = first === ornate ? plain : ornate;
     this.cadence = (this.cadence + 1) % 3;
-    return first.flatMap((layout,i)=>[layout,next[i]]);
+    const options = first.flatMap((layout,i)=>[layout,next[i]]);
+    return this.dense ? options.map(layout => denseLayout(layout, plot)) : options;
   }
 }

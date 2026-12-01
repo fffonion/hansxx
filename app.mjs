@@ -1,4 +1,5 @@
-import { encode, encodeBytes, decodeBytes, decodeText, MAX_BINARY_BYTES } from './codec.mjs?v=images-1';
+import { decodeText, MAX_BINARY_BYTES } from './codec.mjs';
+import { encodeCompact, encodeCompactBytes, decodeCompactBytes } from './compact-codec.mjs';
 import { detectImage } from './image-types.mjs';
 import { freshIV } from './rotor.mjs';
 
@@ -28,6 +29,7 @@ function message(text = '', error = false) {
 function prepare() {
   revision++;
   message();
+  for (const btn of copies) btn.disabled = true;
   for (const field of [plain, prose, picker]) field.removeAttribute('aria-invalid');
   return revision;
 }
@@ -88,8 +90,8 @@ function showImage(bytes, type, name = `原图.${type.ext}`) {
   });
 }
 
-function update(source) {
-  prepare();
+async function update(source) {
+  const operation = prepare();
   try {
     if (source === plain) {
       if (!plain.value) {
@@ -97,16 +99,20 @@ function update(source) {
         prose.value = '';
       } else {
         iv ??= freshIV(); // Keep the same opening while the author is typing.
-        prose.value = encode(plain.value, iv);
+        const encoded = await encodeCompact(plain.value, iv);
+        if (operation !== revision) return;
+        prose.value = encoded;
       }
     } else {
-      const {bytes, iv: decodedIV} = decodeBytes(prose.value);
+      const {bytes, iv: decodedIV} = await decodeCompactBytes(prose.value);
+      if (operation !== revision) return;
       const type = bytes.length && detectImage(bytes);
       if (type) showImage(bytes, type);
       else showText(decodeText(bytes));
       iv = decodedIV;
     }
   } catch (err) {
+    if (operation !== revision) return;
     if (source === plain) prose.value = '';
     else showText('');
     source.setAttribute('aria-invalid', 'true');
@@ -127,7 +133,8 @@ picker.addEventListener('change', async () => {
     const type = detectImage(bytes);
     if (!type) throw new Error('未识别到图片文件头。');
     const imageIV = freshIV();
-    const encoded = encodeBytes(bytes, imageIV);
+    const encoded = await encodeCompactBytes(bytes, imageIV);
+    if (operation !== revision) return;
     showImage(bytes, type, file.name);
     iv = imageIV;
     prose.value = encoded;
@@ -136,6 +143,7 @@ picker.addEventListener('change', async () => {
     if (operation !== revision) return;
     picker.setAttribute('aria-invalid', 'true');
     message(err.message, true);
+    updateCounts();
   }
 });
 returnText.addEventListener('click', () => {
