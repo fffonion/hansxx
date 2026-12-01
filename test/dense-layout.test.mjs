@@ -51,14 +51,14 @@ function ambiguousPrefix(layout) {
 test('all 45 scenes and 12 voices in both registers have uniquely decodable dense blocks', () => {
   const radices = new Set();
   const check = (g, label) => {
-    const [layout] = g.next();
+    const layout = g.next();
     for (const part of layout) if (Array.isArray(part)) radices.add(part.length);
     assert.equal(ambiguousPrefix(layout), null, label);
   };
   for (const [bank, setting] of banks.entries()) {
     for (const [plot, scene] of setting.plots.entries()) {
       const grammar = voice => {
-        const g = new Grammar(0, true);
+        const g = new Grammar(0);
         g.draw = key => key === 'bank' ? bank : key === 'voice' ? voice : plot;
         return g;
       };

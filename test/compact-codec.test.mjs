@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
-import { encodeBytes, MAX_BINARY_BYTES } from '../codec.mjs';
 import * as codec from '../compact-codec.mjs';
+const {MAX_BINARY_BYTES} = codec;
 
 const utf8 = s => new TextEncoder().encode(s);
 const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64'));
@@ -14,10 +14,7 @@ const data = n => {
   });
 };
 
-test('legacy prose, whitespace tolerance, and published sample remain readable', async () => {
-  const old = '〔一月一日清早，有风〕\n小陈又瞥了眼薄荷，角落里的茉莉抽了新芽。';
-  assert.deepEqual(await codec.decodeCompact(old), {text:'春', iv:0});
-  assert.deepEqual(await codec.decodeCompact(encodeBytes(utf8('中文🌱'), 1337)), {text:'中文🌱', iv:1337});
+test('whitespace alone represents an empty message', async () => {
   assert.deepEqual(await codec.decodeCompact(' \r\n'), {text:'', iv:null});
 });
 
@@ -52,21 +49,22 @@ test('no compression at or below 15 Unicode characters, including multibyte char
   assert.equal(await codec.encodeCompact(text, 42), codec.encodeDenseBytes(deflateSync(text), 42, true));
 });
 
-test('auto-selection counts finished text and never exceeds either raw candidate', async () => {
+test('auto-selection chooses the shorter current-format candidate by visible length', async () => {
   for (const bytes of [png, data(4000), new Uint8Array(1024).fill(5), utf8('窗边放着一本旧画册。'.repeat(30))]) {
     const iv = 42, result = await codec.encodeCompactBytes(bytes, iv);
-    const legacy = encodeBytes(bytes, iv), dense = codec.encodeDenseBytes(bytes, iv);
-    assert.ok(result.length <= Math.min(legacy.length, dense.length));
+    const dense = codec.encodeDenseBytes(bytes, iv), packed = codec.encodeDenseBytes(deflateSync(bytes), iv, true);
+    const visible = prose => [...prose.replace(/\n/gu, '')].length;
+    assert.equal(result, visible(packed)<visible(dense) ? packed : dense);
     assert.deepEqual(await codec.decodeCompactBytes(result), {bytes,iv});
   }
   const incompressible = data(4000);
   const s = await codec.encodeCompactBytes(incompressible, 42);
   assert.equal(s, codec.encodeDenseBytes(incompressible, 42));
-  assert.ok(s.length < .98 * encodeBytes(incompressible, 42).length);
+
   const compressible = new Uint8Array(1024).fill(5);
   const compressed = await codec.encodeCompactBytes(compressible, 42);
   assert.equal(compressed, codec.encodeDenseBytes(deflateSync(compressible), 42, true));
-  assert.ok(compressed.length < .1 * encodeBytes(compressible, 42).length);
+  assert.ok(compressed.length < .1 * codec.encodeDenseBytes(compressible, 42).length);
 });
 
 test('a shorter visible compressed version may carry more bytes', async () => {

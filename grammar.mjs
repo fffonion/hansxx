@@ -4,7 +4,7 @@ import a from './banks/a.mjs';
 import b from './banks/b.mjs';
 import {original, shortRows} from './banks/original.mjs';
 import {Deck} from './deck.mjs';
-import {figures, images, shortFigures} from './banks/figures.mjs';
+import {figures, images} from './banks/figures.mjs';
 import {denseLayout} from './banks/dense.mjs';
 
 export const banks = [...compact,...expanded];
@@ -39,12 +39,10 @@ const voices = [
 ];
 const aside = w('难怪呢。 我记下了。 这我倒记得。 原来如此。 真巧。 说来也巧。 这才看清。 还真是。 谁说得准呢？ 我又看了一眼。 倒也有趣。 我点点头。 这下明白了。 我笑了笑。 倒也是。 我还记得呢。');
 
-// Each template mixes literal punctuation with 16-way word slots. All complete
-// layouts convey six nibbles; compact tails convey two or four.
+// Each template mixes literal punctuation with mixed-radix word slots.
 export class Grammar extends Deck {
-  constructor(iv, dense = false) {
+  constructor(iv) {
     super(iv);
-    this.dense = dense;
     this.cadence = iv % 3;
   }
   next() {
@@ -59,25 +57,17 @@ export class Grammar extends Deck {
     } else this.start=false;
     this.left--;
     if (this.story) {
-      const rows=this.story.map(row=>{
-        const group=this.rotor.next(0) % (row.length/16);
-        return this.dense ? row : row.slice(group*16,group*16+16);
-      });
-      return [[rows[0],'。',rows[1],'。',rows[2],'。',rows[3],'。'],[rows[0],'。',rows[3],'。']];
+      // Keep the same rotor schedule for already published quoted passages.
+      for (const _ of this.story) this.rotor.next(0);
+      return this.story.flatMap(row=>[row,'。']);
     }
     const plot=banks[this.bank].plots[this.plot];
     const [A,D]=plot.frames;
     const v=this.draw('voice',voices.length);
-    const two=v%2 ? [A[0],'说：“',look,A[2],'。”',aside] : [time,'，',...A,'。'];
-    const one=v%2 ? [look,A[2],'。'] : [...A.slice(1),'。'];
-    const plain = [voices[v](A,D),two,one];
-    const ornate = [figures[v](A,D,images[plot.name],{reply,time,aside,yes}), ...shortFigures(A,D,v)];
-    // Equal-capacity readings share the rotor schedule. Vary the preferred
-    // wording without advancing a data wheel or changing the word count.
-    const first = this.cadence === 2 ? ornate : plain;
-    const next = first === ornate ? plain : ornate;
+    const layout = this.cadence === 2
+      ? figures[v](A,D,images[plot.name],{reply,time,aside,yes})
+      : voices[v](A,D);
     this.cadence = (this.cadence + 1) % 3;
-    const options = first.flatMap((layout,i)=>[layout,next[i]]);
-    return this.dense ? options.map(layout => denseLayout(layout, plot)) : options;
+    return denseLayout(layout, plot);
   }
 }
