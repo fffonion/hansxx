@@ -69,9 +69,12 @@ h1 { margin: 0; color: var(--red); font: 900 clamp(2.4rem, 6vw, 4.75rem)/1.23 va
   border: 0; border-radius: 0; color: var(--ink); caret-color: var(--red);
   font: 1.08rem/var(--line) var(--type);
   background-color: transparent;
-  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--ruling) calc(var(--line) - 1px) var(--line));
-  background-origin: content-box; background-clip: content-box; background-attachment: local;
+  /* Tile one ruled row against the visible box, independent of scroll height. */
+  background-image: linear-gradient(to bottom, transparent 0 calc(100% - 1px), var(--ruling) calc(100% - 1px));
+  background-size: 100% var(--line); background-repeat: repeat-y;
+  background-origin: content-box; background-clip: content-box; background-attachment: scroll;
 }
+textarea.editor { scrollbar-gutter: stable; }
 .picture { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: .45rem; overflow: hidden; }
 .picture img { grid-row: 1; max-width: 100%; max-height: 100%; object-fit: contain; }
 .picture p { grid-row: 1; text-align: center; margin: 0; color: var(--muted); }
@@ -94,6 +97,8 @@ textarea[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--red); }
   .label { gap: .55rem; padding: .25rem .7rem; }
   .copy { min-height: 2.5rem; min-width: 3.4rem; }
   .editor { --line: 1.85rem; --pad: .65rem; height: 9rem; min-height: 8rem; padding-inline: .72rem; font-size: 1rem; }
+  /* Keep the rule ends clear of the narrow scrollbar track. */
+  textarea.editor { background-size: calc(100% - .375rem) var(--line); }
   .label .image-pick, #return-text { padding-inline: .4rem; font-size: .9rem; }
   #prose { height: 13rem; }
   .folio { margin: 0; }
